@@ -1,0 +1,48 @@
+name: Build APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Ekstrak zip project
+        run: |
+          set -e
+          ZIP=$(ls *.zip 2>/dev/null | head -n1)
+          if [ -z "$ZIP" ]; then
+            echo "Tidak ada file .zip di root repo"; exit 1
+          fi
+          echo "Ekstrak: $ZIP"
+          mkdir -p src_build
+          unzip -q -o "$ZIP" -d src_build
+          SETTINGS=$(find src_build -name settings.gradle.kts | head -n1)
+          if [ -z "$SETTINGS" ]; then
+            echo "settings.gradle.kts tidak ditemukan di dalam zip"; exit 1
+          fi
+          dirname "$SETTINGS" > .proj_dir
+          echo "Folder project: $(cat .proj_dir)"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Build debug APK
+        run: |
+          cd "$(cat .proj_dir)"
+          gradle assembleDebug --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NotifBawah-LSPosed
+          path: src_build/**/app/build/outputs/apk/debug/*.apk
+          
